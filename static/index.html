@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Правка озвучки</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a66; --line: #e2e0da;
+  --accent: #c2410c; --accent-bg: #fff1e8; --blue: #1d4ed8; --blue-bg: #e8efff; --sel: #111;
+  --ok: #15803d; --err: #b91c1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161614; --panel: #1f1f1d; --text: #ecebe6; --muted: #9a9890; --line: #33322e;
+    --accent: #fb923c; --accent-bg: #3a2416; --blue: #93b4ff; --blue-bg: #1b2440; --sel: #fff;
+    --ok: #4ade80; --err: #f87171;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.panel h2 { font-size: 15px; margin: 0 0 10px; }
+#drop { border: 2px dashed var(--line); border-radius: 10px; padding: 28px; text-align: center; cursor: pointer; color: var(--muted); }
+#drop.over { border-color: var(--accent); color: var(--text); }
+video, audio { width: 100%; max-height: 360px; border-radius: 8px; background: #000; }
+audio { background: none; }
+#words { display: flex; flex-wrap: wrap; gap: 4px 2px; user-select: none; }
+.w { padding: 2px 5px; border-radius: 5px; cursor: pointer; border: 1px solid transparent; }
+.w:hover { background: var(--line); }
+.w.playing { text-decoration: underline; }
+.w.sel { border-color: var(--sel); }
+.w.regen { background: var(--accent-bg); color: var(--accent); }
+.w.textfix { background: var(--blue-bg); color: var(--blue); }
+.w s { opacity: .55; margin-right: 4px; }
+.hint { color: var(--muted); font-size: 13px; }
+#editor { display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+#editor .orig { margin-bottom: 8px; }
+input[type=text], input[type=number] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+#newText { width: 100%; font-size: 17px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.blue { background: var(--blue-bg); color: var(--blue); }
+button:disabled { opacity: .5; cursor: default; }
+.region { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.region .title { font-weight: 600; }
+.region .title s { font-weight: 400; color: var(--muted); }
+.region input[type=number] { width: 80px; }
+.takes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.take { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.take.chosen { border-color: var(--accent); background: var(--accent-bg); }
+.take small { color: var(--muted); }
+#status { min-height: 22px; margin: 8px 0; }
+#status.err { color: var(--err); }
+#status.ok { color: var(--ok); }
+.settings label { color: var(--muted); }
+.settings input { width: 110px; }
+a { color: var(--blue); }
+.prog { display: none; margin: 8px 0; }
+.prog.on { display: block; }
+.prog .line { display: flex; align-items: center; gap: 10px; }
+.spin { width: 18px; height: 18px; flex: none; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.bar div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.bar.indet div { width: 30%; animation: indet 1.2s ease-in-out infinite; }
+@keyframes indet { from { margin-left: -30%; } to { margin-left: 100%; } }
+.warn { color: var(--err); font-size: 13px; margin-top: 4px; }
+#enhVariants { display: grid; gap: 4px; margin-top: 10px; }
+.variant { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.variant:hover { border-color: var(--muted); }
+.variant .lbl { flex: 1; }
+.variant.src { color: var(--muted); }
+.variant.playing { border-color: var(--accent); background: var(--accent-bg); }
+.variant .play { width: 1em; color: var(--muted); }
+.variant.playing .play { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Правка озвучки</h1>
+  <p class="sub">Загрузите видео или аудио, поправьте слова — модель F5-TTS (ESpeech, русский) переговорит только их. Потом (или сразу) улучшите качество голоса.</p>
+
+  <div class="panel">
+    <div id="drop">Перетащите файл сюда или нажмите, чтобы выбрать (видео или аудио)
+      <input id="file" type="file" accept="video/*,audio/*" hidden></div>
+    <div id="status"></div>
+    <div class="prog" id="progUp"></div>
+    <div id="player"></div>
+  </div>
+
+  <div class="panel" id="textPanel" hidden>
+    <h2>Текст</h2>
+    <p class="hint">Клик по слову — выбрать и послушать, Shift+клик — выбрать несколько слов подряд.
+      <b style="color:var(--accent)">Оранжевые</b> будут переговорены. <b style="color:var(--blue)">Синие</b> — только подсказка
+      модели, как читается слово (например, Google → Гугл), звук не меняется.</p>
+    <div id="words"></div>
+    <div id="editor">
+      <div class="orig">Выбрано: <b id="selText"></b> <span class="hint" id="selTime"></span></div>
+      <input id="newText" type="text" placeholder="Новый текст, + перед ударной гласной: носк+и">
+      <div class="row">
+        <button id="bPlay">▶ Послушать</button>
+        <button id="bRegen" class="primary">Переговорить</button>
+        <button id="bText" class="blue">Только подсказка чтения</button>
+        <button id="bReset">Сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="regPanel" hidden>
+    <h2>Куски для замены</h2>
+    <div id="regions"></div>
+    <div class="row settings">
+      <label>Дублей <input id="takes" type="number" min="1" max="20" value="6"></label>
+      <label>Длина <input id="stretch" type="text" value="1.0"></label>
+      <span class="hint" id="stretchHint"></span>
+    </div>
+    <div class="row">
+      <button id="bGen" class="primary">Сгенерировать дубли</button>
+      <button id="bRender">Собрать результат</button>
+    </div>
+    <div class="prog" id="progGen"></div>
+  </div>
+
+  <div class="panel" id="resPanel" hidden>
+    <h2>Результат</h2>
+    <div id="result"></div>
+    <div class="row"><button id="bToEnh">Перейти к улучшению качества ↓</button></div>
+  </div>
+
+  <div class="panel" id="enhPanel" hidden>
+    <h2>Улучшение качества</h2>
+    <p class="hint">Sidon восстанавливает чистый голос 48 кГц, но убирает комнату. Комната возвращается из оригинала:
+      нейросеть De-Reverb выделяет его реверберацию и подмешивает в выбранной дозе. Чем больше ×, тем больше «зала».</p>
+    <div class="row">
+      <label><input type="radio" name="enhSrc" value="orig" checked> исходник</label>
+      <label id="enhSrcEditL" hidden><input type="radio" name="enhSrc" value="auto"> результат с правками слов</label>
+      <button id="bEnh" class="primary">Посчитать варианты</button>
+    </div>
+    <div class="prog" id="progEnh"></div>
+    <div id="enhVariants"></div>
+    <div class="row" id="enhActions" hidden>
+      <button id="bEnhStop">■ Стоп</button>
+      <button id="bEnhRender" class="primary">Собрать с выбранным вариантом</button>
+    </div>
+    <div id="enhResult"></div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let P = null;            // проект: {id, words, video, dur, ...}
+let edits = [];          // {i0, i1, text, mode: 'regen'|'text', key, start, end}
+let sel = null;          // [i0, i1]
+let gens = {};           // key -> {text, takes, orig_len}
+let chosen = {};         // key -> take name
+let media = null, stopAt = null, keyN = 0;
+const MARGIN = 0.03;
+
+function status(msg, cls = "") { $("status").textContent = msg; $("status").className = cls; }
+
+async function api(url, body, isForm) {
+  const r = await fetch(url, isForm ? { method: "POST", body } :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) {
+    let t = await r.text(); try { t = JSON.parse(t).detail || t; } catch (e) {}
+    // страницу сервер читает с диска при каждом открытии, а код API — только при запуске
+    if (t === "Not Found") t = "сервер запущен в старой версии — закройте окно сервера и снова запустите start.bat";
+    throw new Error(t);
+  }
+  return r.json();
+}
+
+// ---------- фоновые задачи сервера: спиннер, проценты, таймер
+async function runJob(box, start) {
+  box.innerHTML = `<div class="line"><div class="spin"></div><span class="msg">запускаю…</span>
+    <span class="hint pct"></span></div><div class="bar indet"><div></div></div><div class="warn"></div>`;
+  box.classList.add("on"); box.style.color = "";
+  const q = c => box.querySelector(c);
+  try {
+    const { job } = await start;
+    while (true) {
+      await new Promise(r => setTimeout(r, 500));
+      const r = await fetch("/api/job/" + job);
+      if (!r.ok) throw new Error("сервер не отвечает (перезапущен?)");
+      const j = await r.json();
+      if (j.state === "error") throw new Error(j.error);
+      if (j.state === "done") return j.result;
+      const sec = Math.round(j.elapsed);
+      q(".msg").textContent = j.message;
+      const pct = j.progress == null ? "" : Math.round(j.progress * 100) + "%";
+      let eta = "";
+      if (j.progress > 0.05) eta = ", осталось ~" + fmt(j.elapsed / j.progress - j.elapsed);
+      q(".pct").textContent = (pct ? pct + " · " : "") + fmt(sec) + eta;
+      q(".bar").classList.toggle("indet", j.progress == null);
+      if (j.progress != null) q(".bar div").style.width = (j.progress * 100) + "%";
+      q(".warn").textContent = j.warn || "";
+    }
+  } finally { box.classList.remove("on"); }
+}
+function fmt(s) { s = Math.round(s); return s < 60 ? s + " с" : Math.floor(s / 60) + " мин " + (s % 60) + " с"; }
+
+// ---------- загрузка
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
+$("file").onchange = e => e.target.files[0] && upload(e.target.files[0]);
+
+async function upload(file) {
+  status(file.name);
+  const fd = new FormData(); fd.append("file", file);
+  try {
+    P = await runJob($("progUp"), api("/api/upload", fd, true));
+  } catch (e) { status("Ошибка: " + e.message, "err"); return; }
+  edits = []; sel = null; gens = {}; chosen = {};
+  const url = `/work/${P.id}/${P.src}`;
+  $("player").innerHTML = P.video ? `<video id="media" src="${url}" controls></video>` : `<audio id="media" src="${url}" controls></audio>`;
+  media = $("media");
+  media.ontimeupdate = highlight;
+  $("stretch").value = P.video ? "1.0" : "1.0,1.1,0.95";
+  $("stretchHint").textContent = P.video
+    ? "для видео лучше 1.0 — иначе звук после слова сдвинется относительно губ"
+    : "длина нового слова относительно старого, по кругу для дублей";
+  $("textPanel").hidden = false; $("resPanel").hidden = true;
+  $("enhPanel").hidden = false; $("enhVariants").innerHTML = ""; $("enhResult").innerHTML = "";
+  $("enhActions").hidden = true; $("enhSrcEditL").hidden = true;
+  document.querySelector('input[name=enhSrc][value=orig]').checked = true;
+  status(`Распознано слов: ${P.words.length}, длительность ${P.dur.toFixed(1)} с`, "ok");
+  render();
+}
+
+// ---------- слова
+function editAt(i) { return edits.find(e => i >= e.i0 && i <= e.i1); }
+
+function render() {
+  const box = $("words"); box.innerHTML = "";
+  for (let i = 0; i < P.words.length; i++) {
+    const ed = editAt(i);
+    const el = document.createElement("span");
+    el.className = "w";
+    if (ed) {
+      const orig = P.words.slice(ed.i0, ed.i1 + 1).map(w => w.w).join(" ");
+      el.innerHTML = `<s></s>`; el.firstChild.textContent = orig;
+      el.append(ed.text || "∅");
+      el.classList.add(ed.mode === "regen" ? "regen" : "textfix");
+      el.dataset.i0 = ed.i0; el.dataset.i1 = ed.i1;
+      i = ed.i1;
+    } else {
+      el.textContent = P.words[i].w;
+      el.dataset.i0 = el.dataset.i1 = i;
+    }
+    if (sel && +el.dataset.i0 >= sel[0] && +el.dataset.i1 <= sel[1]) el.classList.add("sel");
+    el.onclick = ev => clickWord(+el.dataset.i0, +el.dataset.i1, ev.shiftKey);
+    box.append(el);
+  }
+  renderRegions();
+}
+
+function clickWord(i0, i1, shift) {
+  if (shift && sel) sel = [Math.min(sel[0], i0), Math.max(sel[1], i1)];
+  else sel = [i0, i1];
+  // выделение не должно резать существующие правки пополам
+  for (const e of edits) if (e.i1 >= sel[0] && e.i0 <= sel[1]) sel = [Math.min(sel[0], e.i0), Math.max(sel[1], e.i1)];
+  const words = P.words.slice(sel[0], sel[1] + 1);
+  $("selText").textContent = words.map(w => w.w).join(" ");
+  $("selTime").textContent = `${words[0].s.toFixed(2)}–${words[words.length - 1].e.toFixed(2)} с`;
+  const ed = edits.find(e => e.i0 === sel[0] && e.i1 === sel[1]);
+  $("newText").value = ed ? ed.text : words.map(w => w.w).join(" ");
+  $("editor").style.display = "block";
+  render();
+  playRange(words[0].s - 0.25, words[words.length - 1].e + 0.25);
+  $("newText").focus(); $("newText").select();
+}
+
+function playRange(a, b) {
+  if (!media) return;
+  media.currentTime = Math.max(0, a); stopAt = b; media.play();
+  const tick = () => { if (stopAt !== null && media.currentTime >= stopAt) { media.pause(); stopAt = null; } else if (!media.paused) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+
+function highlight() {
+  const t = media.currentTime;
+  document.querySelectorAll(".w").forEach(el => {
+    const a = P.words[+el.dataset.i0].s, b = P.words[+el.dataset.i1].e;
+    el.classList.toggle("playing", !media.paused && t >= a && t < b);
+  });
+}
+
+function applyEdit(mode) {
+  if (!sel) return;
+  const text = $("newText").value.trim();
+  edits = edits.filter(e => e.i1 < sel[0] || e.i0 > sel[1]);
+  const orig = P.words.slice(sel[0], sel[1] + 1).map(w => w.w).join(" ");
+  if (mode === "text" && text === orig) { render(); return; }
+  const ed = { i0: sel[0], i1: sel[1], text, mode, key: "r" + (++keyN),
+               start: +(P.words[sel[0]].s - MARGIN).toFixed(2), end: +(P.words[sel[1]].e + MARGIN).toFixed(2) };
+  edits.push(ed); edits.sort((a, b) => a.i0 - b.i0);
+  render();
+}
+$("bRegen").onclick = () => applyEdit("regen");
+$("bText").onclick = () => applyEdit("text");
+$("bReset").onclick = () => { if (sel) { edits = edits.filter(e => e.i1 < sel[0] || e.i0 > sel[1]); render(); } };
+$("bPlay").onclick = () => sel && playRange(P.words[sel[0]].s - 0.25, P.words[sel[1]].e + 0.25);
+$("newText").onkeydown = e => { if (e.key === "Enter") applyEdit("regen"); };
+
+// ---------- куски
+function regens() { return edits.filter(e => e.mode === "regen"); }
+
+function renderRegions() {
+  const rs = regens();
+  $("regPanel").hidden = !rs.length;
+  const box = $("regions"); box.innerHTML = "";
+  for (const ed of rs) {
+    const div = document.createElement("div"); div.className = "region";
+    const orig = P.words.slice(ed.i0, ed.i1 + 1).map(w => w.w).join(" ");
+    div.innerHTML = `<div class="title"><s></s> → <span></span></div>
+      <div class="row">
+        <label class="hint">с <input type="number" step="0.01" class="st"></label>
+        <label class="hint">по <input type="number" step="0.01" class="en"></label>
+        <button class="pl">▶ оригинал</button>
+        <button class="more">Сгенерировать этот кусок</button>
+      </div><div class="takes"></div>`;
+    div.querySelector("s").textContent = orig;
+    div.querySelector(".title span").textContent = ed.text || "(удалить)";
+    const st = div.querySelector(".st"), en = div.querySelector(".en");
+    st.value = ed.start; en.value = ed.end;
+    st.onchange = () => { ed.start = +st.value; delete gens[ed.key]; delete chosen[ed.key]; renderRegions(); };
+    en.onchange = () => { ed.end = +en.value; delete gens[ed.key]; delete chosen[ed.key]; renderRegions(); };
+    div.querySelector(".pl").onclick = () => playRange(ed.start - 0.5, ed.end + 0.5);
+    div.querySelector(".more").onclick = () => generate([ed]);
+    const g = gens[ed.key];
+    if (g) {
+      const tk = div.querySelector(".takes");
+      const info = document.createElement("div"); info.className = "hint"; info.style.width = "100%";
+      info.textContent = "Модели ушло: " + g.text; tk.append(info);
+      g.takes.forEach((t, k) => {
+        const b = document.createElement("span");
+        b.className = "take" + (chosen[ed.key] === t.name ? " chosen" : "");
+        b.innerHTML = `▶ ${k + 1} <small>${t.len.toFixed(2)} с${t.stretch !== 1 ? " ×" + t.stretch : ""}</small>`;
+        b.onclick = () => { chosen[ed.key] = t.name; renderRegions(); new Audio(t.url).play(); };
+        tk.append(b);
+      });
+    }
+    box.append(div);
+  }
+}
+
+function texts() {
+  const t = P.words.map(w => w.w);
+  // только подсказки чтения: переговариваемые куски в звуке контекста ещё звучат по-старому
+  for (const e of edits) if (e.mode === "text") { t[e.i0] = e.text; for (let i = e.i0 + 1; i <= e.i1; i++) t[i] = ""; }
+  return t;
+}
+
+async function generate(list) {
+  if (!list.length) return;
+  for (const b of document.querySelectorAll("button")) b.disabled = true;
+  status("");
+  try {
+    const res = await runJob($("progGen"), api("/api/generate", {
+      id: P.id, texts: texts(), takes: +$("takes").value, stretch: $("stretch").value,
+      regions: list.map(e => ({ key: e.key, i0: e.i0, i1: e.i1, start: e.start, end: e.end, text: e.text })),
+    }));
+    for (const k in res) { gens[k] = res[k]; chosen[k] = res[k].takes[0].name; }
+    genNote("Готово. Послушайте дубли и выберите лучший (клик по дублю).", "ok");
+  } catch (e) { genNote("Ошибка: " + e.message, "err"); }
+  for (const b of document.querySelectorAll("button")) b.disabled = false;
+  renderRegions();
+}
+$("bGen").onclick = () => generate(regens());
+function genNote(msg, cls) { const b = $("progGen"); b.classList.add("on"); b.innerHTML = ""; b.className = "prog on"; b.style.color = `var(--${cls})`; b.textContent = msg; }
+
+$("bRender").onclick = async () => {
+  const rs = regens();
+  const missing = rs.filter(e => !gens[e.key]);
+  if (missing.length) { status("Сначала сгенерируйте дубли для всех оранжевых кусков", "err"); return; }
+  status("Собираю…");
+  try {
+    const choices = {}; for (const e of rs) choices[e.key] = chosen[e.key];
+    const r = await api("/api/render", { id: P.id, choices });
+    let html = "";
+    if (r.video) html += `<video src="${r.video}" controls></video><p><a href="${r.video}" download>Скачать видео</a> · `;
+    else html += `<audio src="${r.audio}" controls></audio><p>`;
+    html += `<a href="${r.audio}" download>Скачать звук (wav)</a></p>`;
+    if (Math.abs(r.shift) > 0.01) html += `<p class="hint">Длительность изменилась на ${r.shift > 0 ? "+" : ""}${r.shift.toFixed(2)} с</p>`;
+    $("result").innerHTML = html; $("resPanel").hidden = false;
+    // улучшать дальше по умолчанию собранный результат
+    $("enhSrcEditL").hidden = false;
+    document.querySelector('input[name=enhSrc][value=auto]').checked = true;
+    status("Собрано", "ok");
+  } catch (e) { status("Ошибка: " + e.message, "err"); }
+};
+
+// ---------- улучшение качества
+const prev = new Audio();   // один плеер на все варианты: переключение продолжает с того же места
+let enhChosen = "room_100", prevKey = null;
+
+function playVariant(key, url) {
+  const t = prev.paused ? 0 : prev.currentTime;
+  prevKey = key;
+  prev.src = url;
+  prev.onloadedmetadata = () => { prev.currentTime = Math.min(t, prev.duration || t); prev.play(); };
+  markPlaying();
+}
+function markPlaying() {
+  document.querySelectorAll(".variant").forEach(el => el.classList.toggle("playing", !prev.paused && el.dataset.key === prevKey));
+}
+prev.onpause = prev.onplay = markPlaying;
+prev.onended = () => { prevKey = null; markPlaying(); };
+
+$("bToEnh").onclick = () => $("enhPanel").scrollIntoView({ behavior: "smooth" });
+$("bEnhStop").onclick = () => prev.pause();
+
+$("bEnh").onclick = async () => {
+  const source = document.querySelector("input[name=enhSrc]:checked").value;
+  for (const b of document.querySelectorAll("button")) b.disabled = true;
+  $("enhResult").innerHTML = "";
+  try {
+    const r = await runJob($("progEnh"), api("/api/enhance", { id: P.id, source }));
+    const list = [{ key: "src", label: "исходник (до улучшения)", url: r.src_url }, ...r.variants];
+    const box = $("enhVariants"); box.innerHTML = "";
+    for (const v of list) {
+      const row = document.createElement("div");
+      row.className = "variant" + (v.key === "src" ? " src" : "");
+      row.dataset.key = v.key;
+      row.innerHTML = `<span class="play">▶</span><span class="lbl"></span>` +
+        (v.key === "src" ? "" : `<input type="radio" name="enhPick">`);
+      row.querySelector(".lbl").textContent = v.label;
+      const pick = row.querySelector("input");
+      if (pick) {
+        pick.checked = v.key === enhChosen;
+        pick.onclick = e => { e.stopPropagation(); enhChosen = v.key; };
+      }
+      row.onclick = () => { if (pick) { pick.checked = true; enhChosen = v.key; } playVariant(v.key, v.url); };
+      box.append(row);
+    }
+    $("enhActions").hidden = false;
+  } catch (e) { $("enhResult").innerHTML = `<p style="color:var(--err)"></p>`; $("enhResult").firstChild.textContent = "Ошибка: " + e.message; }
+  for (const b of document.querySelectorAll("button")) b.disabled = false;
+};
+
+$("bEnhRender").onclick = async () => {
+  $("enhResult").innerHTML = '<p class="hint">Собираю…</p>';
+  try {
+    const r = await api("/api/enhance_render", { id: P.id, variant: enhChosen });
+    let html = "";
+    if (r.video) html += `<video src="${r.video}" controls></video><p><a href="${r.video}" download>Скачать видео</a> · `;
+    else html += `<audio src="${r.audio}" controls></audio><p>`;
+    html += `<a href="${r.audio}" download>Скачать звук (wav 48 кГц)</a></p>`;
+    $("enhResult").innerHTML = html;
+  } catch (e) { $("enhResult").innerHTML = `<p style="color:var(--err)"></p>`; $("enhResult").firstChild.textContent = "Ошибка: " + e.message; }
+};
+</script>
+</body>
+</html>

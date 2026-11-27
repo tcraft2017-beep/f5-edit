@@ -1,0 +1,6 @@
+# Use a separate environment: audio-separator requires a different rotary-embedding-torch.
+# Install hardware-appropriate torch, torchaudio and torchvision there first.
+audio-separator==0.47.1
+torchaudio>=2.3,<3
+torchvision
+soundfile>=0.12
