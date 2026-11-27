@@ -44,6 +44,8 @@ class ConfigurationTests(unittest.TestCase):
                 "F5_EDIT_ENHANCE_DIR": str(Path(cwd) / "enhancement modules"),
                 "F5_EDIT_SEPARATOR_PYTHON": str(Path(cwd) / "separator python"),
             }
+            # Resolve while the temporary directory exists: Windows CI may use an 8.3 alias.
+            expected_enhance = Path(overrides["F5_EDIT_ENHANCE_DIR"]).resolve()
             cfg = self.read_config(cwd, overrides)
         for setting, env_name in [("WHISPER_MODEL", "F5_EDIT_WHISPER_MODEL"),
                                   ("CLI_WHISPER_MODEL", "F5_EDIT_CLI_WHISPER_MODEL"),
@@ -51,7 +53,7 @@ class ConfigurationTests(unittest.TestCase):
                                   ("ENHANCE_DIR", "F5_EDIT_ENHANCE_DIR"),
                                   ("SEPARATOR_PYTHON", "F5_EDIT_SEPARATOR_PYTHON")]:
             if setting == "ENHANCE_DIR":
-                self.assertEqual(Path(cfg[setting]), Path(overrides[env_name]))
+                self.assertEqual(Path(cfg[setting]), expected_enhance)
             else:
                 self.assertEqual(cfg[setting], overrides[env_name])
 
